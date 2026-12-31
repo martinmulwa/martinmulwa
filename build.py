@@ -1,5 +1,6 @@
-# Edit projects.json (or the text below), then run: python build.py
-import base64,json,random,pathlib
+# Lists every public repo automatically. Optional names/categories: projects.json
+# Hide a repo by giving it the topic: hide
+import base64,json,os,random,sys,urllib.request,pathlib
 from html import escape
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -46,24 +47,51 @@ def hero():
 def ticker(tools):
     x,row=0,''
     for t in tools:
-        t=t.upper(); row+=rect(x,24,10,10,RED)+text(t,K,17,x+20,35); x+=width(t,K,17)+66
+        icon=pathlib.Path('icons/'+''.join(c for c in t.lower() if c.isalnum())+'.svg')
+        if icon.exists(): row+=f'<image x="{x}" y="17" width="24" height="24" href="data:image/svg+xml;base64,{base64.b64encode(icon.read_bytes()).decode()}"/>'
+        else: row+=rect(x+7,24,10,10,RED)
+        t=t.upper(); row+=text(t,K,17,x+34,35); x+=width(t,K,17)+80
     save('ticker',850,58,', '.join(tools),
-      f'<style>.m{{animation:s 26s linear infinite}}@keyframes s{{to{{transform:translateX(-{x:.0f}px)}}}}@media(prefers-reduced-motion:reduce){{.m{{animation:none}}}}</style>'
+      f'<style>.m{{animation:s 32s linear infinite}}@keyframes s{{to{{transform:translateX(-{x:.0f}px)}}}}@media(prefers-reduced-motion:reduce){{.m{{animation:none}}}}</style>'
       +rect(0,0,850,58,'#fff')+f'<g class="m"><g id="r">{row}</g><use href="#r" x="{x:.0f}"/></g>'+rect(0,0,850,2,INK)+rect(0,56,850,2,INK))
 
+def fit(s,f,size,limit):
+    s=''.join(c for c in s if ord(c) in f.getBestCmap())
+    if width(s,f,size)<=limit: return s
+    while s and width(s+'…',f,size)>limit: s=s[:-1]
+    return s.rstrip()+'…'
+
 def card(i,p):
-    s=rect(0,0,420,364,CREAM)
-    img=p.get('image')
-    if img and pathlib.Path(img).exists():
-        kind='png' if img.lower().endswith('png') else 'jpeg'
-        data=base64.b64encode(pathlib.Path(img).read_bytes()).decode()
-        s+=f'<image x="1" y="1" width="418" height="258" preserveAspectRatio="xMidYMin slice" href="data:image/{kind};base64,{data}"/>'
-    else:
-        s+=rect(1,1,418,258,INK)+text(p['name'].upper(),K,44,210,146,CREAM,'middle',370,-.03)
-    s+=text(p['category'].upper(),K,13,22,292,RED,track=.03)+text(p['name'].upper(),K,26,22,322,maxw=312,track=-.03)
-    s+=text(p['about'],M,16,22,347,GREY,maxw=312)+rect(356,280,42,42,INK)
-    s+=f'<path d="M370 308L384 294M373 294H384V305" fill="none" stroke="#fff" stroke-width="2.5"/>'+rect(1,1,418,362,'none',f'stroke="{INK}" stroke-width="2"')
-    save(f'card-{i}',420,364,f"{p['name']}: {p['about']}",s)
+    s=rect(0,0,420,150,CREAM)+text(p['category'].upper(),K,14,22,40,RED,track=.03,maxw=310)
+    s+=text(p['name'].upper(),K,30,22,93,maxw=376,track=-.03)+text(fit(p['about'],M,17,376),M,17,22,126,GREY)
+    s+=rect(356,20,42,42,INK)+'<path d="M370 48L384 34M373 34H384V45" fill="none" stroke="#fff" stroke-width="2.5"/>'
+    s+=rect(1,1,418,148,'none',f'stroke="{INK}" stroke-width="2"')
+    save(f'card-{i}',420,150,f"{p['name']}: {p['about']}",s)
+
+def more(): save('more',420,150,'More on my portfolio',rect(0,0,420,150,INK)+text('MORE ON',K,30,210,72,CREAM,'middle',track=-.03)+text('MY PORTFOLIO →',K,30,210,110,RED,'middle',track=-.03))
+
+def fetch_repos():
+    if len(sys.argv)>1: return json.loads(pathlib.Path(sys.argv[1]).read_text())
+    owner=os.environ.get('OWNER','martinmulwa'); found=[]; page=1
+    head={'Accept':'application/vnd.github+json','User-Agent':'profile-build'}
+    if os.environ.get('GITHUB_TOKEN'): head['Authorization']='Bearer '+os.environ['GITHUB_TOKEN']
+    while True:
+        url=f'https://api.github.com/users/{owner}/repos?type=owner&per_page=100&page={page}'
+        batch=json.load(urllib.request.urlopen(urllib.request.Request(url,headers=head),timeout=30))
+        found+=batch; page+=1
+        if len(batch)<100: return found
+
+def projects_from(repos):
+    extra=json.loads(pathlib.Path('projects.json').read_text()); out=[]
+    owner=os.environ.get('OWNER','martinmulwa').lower()
+    for r in sorted(repos,key=lambda r:r.get('created_at',''),reverse=True):
+        if r.get('private') or r.get('fork') or r['name'].lower()==owner or 'hide' in r.get('topics',[]): continue
+        site=(r.get('homepage') or '').strip()
+        if site and not site.startswith('http'): site='https://'+site
+        p={'name':r['name'].removeprefix('mulwa-').replace('-',' ').replace('_',' '),
+           'category':r.get('language') or 'Project','about':r.get('description') or 'Source code on GitHub','url':site or r['html_url']}
+        p.update(extra.get(r['name'],{})); out.append(p)
+    return out
 
 def work(): save('work',850,130,'Selected work',rect(0,0,850,130,INK)+text('SELECTED WORK',K,54,32,88,CREAM,track=-.04)+text('PORTFOLIO →',K,15,818,86,CREAM,'end')+rect(818-width('PORTFOLIO →',K,15),94,width('PORTFOLIO →',K,15),2,CREAM))
 
@@ -81,16 +109,14 @@ def stack(tools):
 def contact(): save('contact',850,260,f'Project in mind? {MAIL}. WhatsApp: @mulwa.dev',rect(0,0,850,260,RED)+text('PROJECT IN MIND?',K,15,425,74,CREAM,'middle',track=.12)
       +text(MAIL.upper(),K,44,425,140,CREAM,'middle',780,-.03)+text('WHATSAPP: @MULWA.DEV',K,44,425,200,CREAM,'middle',780,-.03))
 
-def view_all(): save('view-all',420,364,'View all projects',rect(0,0,420,364,INK)+text('VIEW ALL',K,48,210,178,CREAM,'middle',track=-.03)+text('PROJECTS →',K,48,210,232,RED,'middle',track=-.03))
-
 tools=['TypeScript','JavaScript','React','Next.js','Tailwind CSS','Node.js','Express','PostgreSQL','Python','Vite','Git']
 hero(); ticker(tools); work(); stack(tools); contact()
-projects=json.loads(pathlib.Path('projects.json').read_text())
+projects=projects_from(fetch_repos())
 def link(href,name,alt,w='100%'): return f'<a href="{escape(href)}"><img src="assets/{name}.svg" width="{w}" alt="{escape(alt)}"></a>'
 cards=[]
 for i,p in enumerate(projects):
-    card(i,p); cards.append(link(p.get('url') or SITE,f'card-{i}',f"{p['name']}: {p['about']}",'49%'))
-if len(projects)%2: view_all(); cards.append(link(SITE,'view-all','View all projects','49%'))
+    card(i,p); cards.append(link(p['url'],f'card-{i}',f"{p['name']}: {p['about']}",'49%'))
+if len(projects)%2 or not projects: more(); cards.append(link(SITE,'more','More on my portfolio','49%'))
 raw='https://raw.githubusercontent.com/martinmulwa/martinmulwa/output/'
 pathlib.Path('README.md').write_text('\n\n'.join([
  link(SITE,'hero','MULWA. I build great apps. Web developer in Nairobi, Kenya.'),
