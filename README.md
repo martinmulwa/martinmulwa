@@ -5,8 +5,8 @@
 <a href="https://mulwa-dev.vercel.app/"><img src="assets/work.svg" width="100%" alt="Selected work"></a>
 
 <p align="center">
-<a href="https://github.com/martinmulwa/mulwa-galleria"><img src="assets/card-0.svg" width="49%" alt="Galleria Motors: Website for Galleria Motors"></a>
-<a href="https://github.com/martinmulwa/mulwa-tumaini"><img src="assets/card-1.svg" width="49%" alt="Tumaini Cyber: Website for Tumaini Cyber"></a>
+<a href="https://github.com/martinmulwa/mulwa-tumaini"><img src="assets/card-0.svg" width="49%" alt="Tumaini Cyber: Website for Tumaini Cyber"></a>
+<a href="https://github.com/martinmulwa/mulwa-galleria"><img src="assets/card-1.svg" width="49%" alt="Galleria Motors: Website for Galleria Motors"></a>
 </p>
 
 <a href="https://mulwa-dev.vercel.app/"><img src="assets/stack.svg" width="100%" alt="Philosophy and tooling: fast, reliable web software. TypeScript, JavaScript, React, Next.js, Tailwind CSS, Node.js, Express, PostgreSQL, Python, Vite, Git"></a>
